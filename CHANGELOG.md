@@ -5,3 +5,6 @@
 - Add project scaffold, initial requirements and technical decisions.
 - Add CLI help/version entry point and initial CLI tests.
 - Add SQLite URL, file and link metadata and raw response storage.
+- Remove target-specific reference from requirements.
+- Add recursive same-host crawling, raw response storage and URL relationships.
+- Add crawl CLI and final status counts with preliminary download safeguards.

@@ -35,3 +35,13 @@ Publish files exclusively using a same-directory temporary file and hard link
 (requires filesystem hard-link support, such as NTFS). Use one archive writer.
 Database failures remove newly published files; crash reconciliation is deferred
 until the recovery phase because filesystem and SQLite commits are not atomic.
+
+## D-006 — Core crawl scope
+
+Restrict requests to the seed's normalized host and port, including redirects.
+Preserve query strings and remove fragments. Track scheduled URLs in memory and
+SQLite; resume is deferred. External links and CDN assets are not registered yet.
+Use a seed-derived archive directory and reject existing directories to protect
+previous downloads. Enable robots.txt, request pacing and bounded retries.
+Apply preliminary extension/MIME exclusions and a 20 MiB Scrapy download cap;
+header-based early MIME rejection and configurable safeguards remain Phase 04 work.
