@@ -9,6 +9,7 @@ from scrapy.http import HtmlResponse
 
 from website_archiver.database import discover_url, record_link
 from website_archiver.filters import excluded_mime, header_rejection
+from website_archiver.offline import css_references
 from website_archiver.storage import save_file
 
 EXCLUDED = (
@@ -237,6 +238,8 @@ class ArchiveSpider(scrapy.Spider):
             self.mark(url_id, "failed", str(exc), response.status)
             self.logger.exception("Storage failure")
             return
+        if mime == "text/css":
+            yield from self.discover_css(response.text, response.url, url_id, depth)
         if mime not in {"text/html", "application/xhtml+xml"}:
             return
         yield from self.discover_links(response, url_id, depth)
@@ -247,6 +250,10 @@ class ArchiveSpider(scrapy.Spider):
                 response.url, body=response.body, headers=response.headers
             )
         base = urljoin(response.url, response.css("base::attr(href)").get() or "")
+        for text in response.css("style::text").getall():
+            yield from self.discover_css(text, base, url_id, depth)
+        for text in response.css("[style]::attr(style)").getall():
+            yield from self.discover_css("x{" + text + "}", base, url_id, depth)
         selectors = [
             ("a::attr(href), area::attr(href)", "navigation"),
             (
@@ -262,3 +269,11 @@ class ArchiveSpider(scrapy.Spider):
                 )
                 if request is not None:
                     yield request
+
+    def discover_css(self, text, base, url_id, depth):
+        for value in css_references(text):
+            request = self.schedule(
+                normalize_url(value, base), depth + 1, url_id, "asset"
+            )
+            if request is not None:
+                yield request

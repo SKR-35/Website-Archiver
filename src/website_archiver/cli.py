@@ -46,6 +46,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--max-depth", type=nonnegative)
     parser.add_argument("--no-dashboard", action="store_true")
     parser.add_argument("--resume", action="store_true")
+    parser.add_argument("--offline", action="store_true")
+    parser.add_argument("--offline-only", action="store_true")
     args = parser.parse_args(argv)
     if not args.url:
         parser.print_help()
@@ -62,6 +64,14 @@ def main(argv: list[str] | None = None) -> int:
     host = urlsplit(seed).hostname.replace(":", "_")
     digest = hashlib.sha256(seed.encode()).hexdigest()[:12]
     root = args.output / f"{host}_{digest}"
+    if args.offline_only:
+        from website_archiver.offline import build_offline
+
+        if not (root / "archive.db").is_file():
+            parser.error(f"Archive not found: {root}")
+        with closing(open_database(root / "archive.db")) as conn:
+            print(f"Offline entry: {build_offline(conn, root, seed)}")
+        return 0
     if args.resume:
         if not (root / "archive.db").is_file():
             parser.error(f"Archive not found: {root}")
@@ -104,6 +114,10 @@ def main(argv: list[str] | None = None) -> int:
             from website_archiver.dashboard import run_with_dashboard
 
             run_with_dashboard(process, conn)
+        if args.offline:
+            from website_archiver.offline import build_offline
+
+            print(f"Offline entry: {build_offline(conn, root, seed)}")
         counts = dict(conn.execute("SELECT status, count(*) FROM urls GROUP BY status"))
         print(f"Archive: {root}")
         print(f"URL counts: {counts}")

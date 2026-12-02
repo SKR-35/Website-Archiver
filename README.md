@@ -1,6 +1,6 @@
 # Website Archiver
 
-A generic website archiver under development. Phase 04 adds configurable download safeguards.
+A generic website archiver under development. Supports static offline browsing.
 
 ## Setup (PowerShell)
 
@@ -25,8 +25,7 @@ uv run website-archiver https://example.com/ --output archives
 Use a fresh output directory for each run. Archives contain `archive.db` and
 `raw/`. The crawler respects robots.txt, follows same-host links, and reports
 final URL counts. It excludes common media/archive extensions and applies a
-20 MiB response limit by default. External assets, CSS URL discovery,
-offline rewriting are not implemented yet.
+20 MiB response limit by default. External assets remain outside the crawl scope.
 
 ## Download safeguards
 
@@ -61,3 +60,17 @@ interrupted link discovery. Missing or size-mismatched files are requeued;
 unregistered raw files are moved to `recovery/` for inspection. Do not run
 multiple processes against the same archive. Same-size corruption is not checked.
 Previously skipped URLs are not retried automatically.
+
+## Offline browsing
+
+```powershell
+uv run website-archiver https://example.com/ --offline
+uv run website-archiver https://example.com/ --offline-only
+```
+
+Open the printed `offline/index.html` entry. Raw files remain unchanged.
+The offline tree is regenerated from saved files; missing links are disabled.
+Scripts and embedded frames are removed. CSS URLs and imports are discovered
+and rewritten. Dynamic functionality, responsive srcset and external CDN
+resources are not supported. Browse disconnected from the network; the output
+is not a security sandbox. Do not regenerate during a crawl.

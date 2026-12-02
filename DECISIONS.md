@@ -73,3 +73,10 @@ Reuse URL status as the durable queue rather than introducing a second queue.
 Replay saved HTML to cover interruption between saving and link discovery.
 Quarantine unregistered files instead of deleting them. Resume retries failed
 URLs but preserves skipped statuses. Concurrent writers are unsupported.
+
+### Phase 07 — Static offline export
+
+Use lxml and tinycss2 for HTML and CSS parsing rather than regular expressions.
+Keep raw bytes unchanged and generate a separate offline tree. Disable missing
+links and active HTML scripts; offline output is not a security sandbox.
+External CDN assets and responsive srcset are not supported in this baseline.

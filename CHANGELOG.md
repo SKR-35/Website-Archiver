@@ -16,3 +16,8 @@
 
 - Add explicit resume, pending/failed URL recovery and saved HTML replay.
 - Quarantine unregistered files and requeue missing or size-mismatched files.
+
+### Phase 07
+
+- Add CSS resource discovery and separate static offline export.
+- Add offline generation and regeneration CLI options.
