@@ -2,11 +2,10 @@
 
 import hashlib
 import os
-import re
 import sqlite3
 import tempfile
 from pathlib import Path
-from urllib.parse import unquote, urlsplit
+from urllib.parse import urlsplit
 
 
 def relative_path(url: str, mime_type: str) -> Path:
@@ -14,13 +13,32 @@ def relative_path(url: str, mime_type: str) -> Path:
     parsed = urlsplit(url)
     if parsed.scheme not in {"http", "https"} or not parsed.hostname:
         raise ValueError("Expected an absolute HTTP(S) URL")
-    name = unquote(parsed.path.rsplit("/", 1)[-1]) or "index"
-    name = re.sub(r"[^a-zA-Z0-9._-]", "_", name).strip(". ")[:80] or "index"
-    if mime_type.split(";", 1)[0].strip().lower() == "text/html":
-        if not name.lower().endswith((".html", ".htm")):
-            name += ".html"
+    suffix = Path(parsed.path).suffix.lower()
+    if (
+        not suffix
+        or len(suffix) > 10
+        or not suffix[1:].isascii()
+        or not suffix[1:].isalnum()
+    ):
+        suffix = ""
+    mime = mime_type.split(";", 1)[0].strip().lower()
+    extensions = {
+        "text/html": ".html",
+        "application/xhtml+xml": ".html",
+        "text/css": ".css",
+        "image/jpeg": ".jpg",
+        "image/png": ".png",
+        "image/webp": ".webp",
+        "image/svg+xml": ".svg",
+        "image/gif": ".gif",
+        "application/javascript": ".js",
+        "text/javascript": ".js",
+        "font/woff2": ".woff2",
+        "font/woff": ".woff",
+    }
+    suffix = extensions.get(mime, suffix or ".bin")
     digest = hashlib.sha256(url.encode()).hexdigest()
-    return Path("raw", digest[:2], f"{digest}_{name}")
+    return Path("raw", digest[:2], f"{digest}{suffix}")
 
 
 def save_file(

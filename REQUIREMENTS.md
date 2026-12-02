@@ -20,4 +20,4 @@ One-shot crawl, not a scheduled service. The seed URL is supplied at runtime.
 Only reachable, permitted URLs are in scope; completeness cannot be guaranteed.
 Pending counts refer to discovered URLs, not the unknown total site size.
 Offline browsing does not guarantee dynamic JavaScript functionality.
-External page traversal is excluded; CDN asset policy remains to be finalized.
+External page traversal is excluded; referenced external assets are eligible under the same crawl safeguards.

@@ -31,3 +31,22 @@ def test_offline_export(tmp_path):
         assert 'href="../' in page.read_text(encoding="utf-8")
         assert (tmp_path / raw).read_bytes() == body
         assert build_offline(conn, tmp_path, seed) == entry
+
+
+def test_legacy_long_filename_export(tmp_path):
+    seed = "https://example.com/" + "long-title-" * 12
+    with closing(open_database(tmp_path / "archive.db")) as conn:
+        raw = save_file(
+            conn, tmp_path, discover_url(conn, seed, 0), b"<p>ok</p>", "text/html"
+        )
+        legacy = raw.with_name("a" * 145 + ".html")
+        (tmp_path / raw).rename(tmp_path / legacy)
+        with conn:
+            conn.execute(
+                "UPDATE files SET local_path=?, filename=?",
+                (legacy.as_posix(), legacy.name),
+            )
+        entry = build_offline(conn, tmp_path, seed)
+        assert entry.is_file()
+        assert (tmp_path / "offline" / raw.relative_to("raw")).is_file()
+        assert (tmp_path / legacy).read_bytes() == b"<p>ok</p>"

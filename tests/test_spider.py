@@ -112,3 +112,29 @@ def test_resume_replays_saved_css(tmp_path):
         assert [r.url for r in resumed.start_requests()] == [
             "https://example.com/image.png"
         ]
+
+
+def test_external_assets_not_external_pages(tmp_path):
+    with closing(open_database(tmp_path / "archive.db")) as conn:
+        spider = ArchiveSpider("https://example.com/", conn, tmp_path)
+        seed = next(spider.start_requests())
+        response = HtmlResponse(
+            seed.url,
+            request=seed,
+            headers={"Content-Type": "text/html"},
+            body=b'<img src="https://cdn.example/image.png">'
+            b'<a href="https://cdn.example/page">external</a>',
+        )
+        requests = list(spider.parse(response))
+        assert [r.url for r in requests] == ["https://cdn.example/image.png"]
+        asset = requests[0]
+        wrong = HtmlResponse(
+            asset.url,
+            request=asset,
+            headers={"Content-Type": "text/html"},
+            body=b'<a href="https://cdn.example/another">external</a>',
+        )
+        assert list(spider.parse(wrong)) == []
+        assert conn.execute(
+            "SELECT status FROM urls WHERE url=?", (asset.url,)
+        ).fetchone() == ("skipped",)

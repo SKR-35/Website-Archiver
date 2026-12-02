@@ -26,3 +26,8 @@
 
 - Replay saved CSS during resume and share byte-aware CSS decoding.
 - Add a local HTTP integration test for crawling, resume and offline export.
+
+## Pilot fixes
+
+- Shorten new storage and offline paths, including exports of legacy archives.
+- Allow referenced external assets while excluding external page traversal.

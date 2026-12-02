@@ -88,3 +88,7 @@ without relying on external websites. Replay saved CSS as well as HTML on
 resume because publication can precede resource discovery. CSS decoding uses
 TinyCSS2's byte parser in both paths. Full browser and interruption checks
 remain manual release gates.
+
+## Pilot fixes
+
+Use digest-only filenames with MIME-aware extensions for new downloads and offline exports. Existing raw paths remain unchanged. Allow referenced external assets, not external page navigation; reject external responses outside supported asset MIME types. Prioritize asset discovery before navigation within each page.

@@ -132,7 +132,7 @@ class ArchiveSpider(scrapy.Spider):
             )
 
     def schedule(self, url, depth, source=None, kind="navigation"):
-        if not url or urlsplit(url).netloc != self.host:
+        if not url or (urlsplit(url).netloc != self.host and kind != "asset"):
             return None
         url = scrapy.Request(url).url
         if url not in self.known and len(self.known) >= self.max_urls:
@@ -164,6 +164,7 @@ class ArchiveSpider(scrapy.Spider):
             meta={
                 "url_id": url_id,
                 "archive_depth": depth,
+                "archive_asset": kind == "asset",
                 "download_maxsize": self.max_bytes,
             },
         )
@@ -174,7 +175,8 @@ class ArchiveSpider(scrapy.Spider):
                 "SELECT url, depth FROM urls WHERE status='pending' ORDER BY id"
             ).fetchall()
             for url, depth in rows:
-                request = self.schedule(url, depth)
+                kind = "asset" if urlsplit(url).netloc != self.host else "navigation"
+                request = self.schedule(url, depth, kind=kind)
                 if request is not None:
                     yield request
             # Replay saved HTML and CSS after interrupted link discovery.
@@ -213,7 +215,16 @@ class ArchiveSpider(scrapy.Spider):
         if 300 <= response.status < 400:
             location = response.headers.get("Location", b"").decode("latin-1")
             target = normalize_url(location, response.url) if location else None
-            request = self.schedule(target, depth, url_id, "redirect")
+            external_asset = response.meta.get("archive_asset", False)
+            request = self.schedule(
+                target, depth, url_id, "asset" if external_asset else "redirect"
+            )
+            if external_asset and target:
+                row = self.conn.execute(
+                    "SELECT id FROM urls WHERE url=?", (scrapy.Request(target).url,)
+                ).fetchone()
+                if row is not None:
+                    record_link(self.conn, url_id, row[0], "redirect")
             self.mark(url_id, "skipped", "Redirect", response.status)
             if request is not None:
                 yield request
@@ -228,6 +239,21 @@ class ArchiveSpider(scrapy.Spider):
             .strip()
             .lower()
         )
+        if urlsplit(response.url).netloc != self.host and not (
+            mime.startswith(("image/", "font/"))
+            or mime
+            in {
+                "text/css",
+                "application/javascript",
+                "text/javascript",
+                "application/font-woff",
+                "application/vnd.ms-fontobject",
+                "application/x-font-ttf",
+                "application/x-font-opentype",
+            }
+        ):
+            self.mark(url_id, "skipped", "External non-asset MIME", response.status)
+            return
         if excluded_mime(mime.encode("latin-1")):
             self.mark(url_id, "skipped", "Excluded MIME type", response.status)
             return
@@ -264,11 +290,12 @@ class ArchiveSpider(scrapy.Spider):
             ("a::attr(href), area::attr(href)", "navigation"),
             (
                 "img::attr(src), script::attr(src), "
-                "link::attr(href), source::attr(src)",
+                'link[rel="stylesheet"]::attr(href), link[rel="icon"]::attr(href), '
+                "source::attr(src)",
                 "asset",
             ),
         ]
-        for selector, kind in selectors:
+        for selector, kind in reversed(selectors):
             for value in response.css(selector).getall():
                 request = self.schedule(
                     normalize_url(value, base), depth + 1, url_id, kind

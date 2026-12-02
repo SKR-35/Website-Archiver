@@ -10,6 +10,8 @@ from urllib.parse import quote, urljoin, urlsplit, urlunsplit
 import tinycss2
 from lxml import etree, html
 
+from website_archiver.storage import relative_path
+
 HTML_TYPES = {"text/html", "application/xhtml+xml"}
 ATTRIBUTES = {"href", "src", "poster", "background"}
 
@@ -74,11 +76,7 @@ def build_offline(conn: sqlite3.Connection, root: Path, seed: str) -> Path:
         raw = Path(path)
         if not raw.parts or raw.parts[0] != "raw" or ".." in raw.parts:
             raise ValueError(f"Invalid raw path: {path}")
-        dest = Path(*raw.parts[1:])
-        suffix = ".html" if mime in HTML_TYPES else ".css" if mime == "text/css" else ""
-        if suffix and dest.suffix.lower() != suffix:
-            dest = dest.with_name(dest.name + suffix)
-        paths[url] = dest
+        paths[url] = relative_path(url, mime).relative_to("raw")
     redirects = dict(
         conn.execute(
             "SELECT s.url, t.url FROM links l JOIN urls s ON s.id=l.source_url_id "
