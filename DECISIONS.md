@@ -1,0 +1,37 @@
+# Technical decisions
+
+## D-001 — Python tooling
+
+Use Python 3.12 as the development baseline, uv for environment and lockfile
+management, Ruff for linting/formatting and pytest for behavior tests.
+Use a src layout and Hatchling packaging for an installable CLI.
+The upper dependency bounds avoid unreviewed major upgrades; uv.lock will pin
+actual resolved versions on the user's machine.
+
+## D-002 — Crawler and persistence
+
+Use Scrapy rather than implementing HTTP scheduling and retry logic from scratch.
+Use SQLite and filesystem storage rather than a separate database service.
+Use argparse and Rich for CLI and progress display. Implementation is deferred.
+
+## D-003 — Offline archive
+
+Preserve original downloads and generate a separate offline tree. This enables
+rebuilding without downloading again, at the cost of additional disk space.
+Target level 2 navigation and static assets, not full dynamic application behavior.
+
+## D-004 — Proposed crawl defaults
+
+20 MB configurable file limit, conservative request pacing, same-site navigation,
+robots.txt compliance and excluded media/archive types. Exact scope normalization,
+CDN handling and crawl safeguards will be finalized in their implementation phases.
+
+## D-005 — Archive storage paths
+
+Use a SHA-256 URL digest and sanitized basename under raw/ to avoid URL path
+collisions, traversal and Windows reserved filenames. SQLite stores relative
+POSIX-style paths. URL normalization belongs to the crawler phase.
+Publish files exclusively using a same-directory temporary file and hard link
+(requires filesystem hard-link support, such as NTFS). Use one archive writer.
+Database failures remove newly published files; crash reconciliation is deferred
+until the recovery phase because filesystem and SQLite commits are not atomic.
