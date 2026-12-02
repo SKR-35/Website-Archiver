@@ -11,3 +11,8 @@
 - Add configurable download safeguards, early MIME rejection and URL/depth budgets.
 
 - Add live terminal progress and optional plain logging mode.
+
+### Phase 06
+
+- Add explicit resume, pending/failed URL recovery and saved HTML replay.
+- Quarantine unregistered files and requeue missing or size-mismatched files.

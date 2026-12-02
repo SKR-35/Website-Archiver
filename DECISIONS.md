@@ -66,3 +66,10 @@ active requests; saved bytes exclude failed transfers and protocol overhead.
 Avoid a misleading total-site progress percentage. Keep a plain logging mode
 and avoid live rendering when output is redirected. Aggregate queries scan
 metadata, which may add overhead for very large archives.
+
+## Phase 06: SQLite-backed resume
+
+Reuse URL status as the durable queue rather than introducing a second queue.
+Replay saved HTML to cover interruption between saving and link discovery.
+Quarantine unregistered files instead of deleting them. Resume retries failed
+URLs but preserves skipped statuses. Concurrent writers are unsupported.

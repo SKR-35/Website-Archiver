@@ -26,7 +26,7 @@ Use a fresh output directory for each run. Archives contain `archive.db` and
 `raw/`. The crawler respects robots.txt, follows same-host links, and reports
 final URL counts. It excludes common media/archive extensions and applies a
 20 MiB response limit by default. External assets, CSS URL discovery,
-resume and offline rewriting are not implemented yet.
+offline rewriting are not implemented yet.
 
 ## Download safeguards
 
@@ -46,3 +46,18 @@ The terminal dashboard refreshes once per second and reports committed archive
 counts, saved bytes, average saved-data rate and elapsed time. Pending includes
 queued and active URLs. The total site size is unknown. Use `--no-dashboard`
 for ordinary Scrapy INFO logs; redirected output receives a final summary only.
+
+## Resume
+
+Stop with Ctrl+C once and wait for shutdown. Restart with the same seed and
+output directory, adding `--resume` and the original crawl limits.
+
+```powershell
+uv run website-archiver https://example.com/ --resume
+```
+
+Pending and failed URLs are retried; saved HTML is replayed locally to recover
+interrupted link discovery. Missing or size-mismatched files are requeued;
+unregistered raw files are moved to `recovery/` for inspection. Do not run
+multiple processes against the same archive. Same-size corruption is not checked.
+Previously skipped URLs are not retried automatically.

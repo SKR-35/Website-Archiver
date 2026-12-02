@@ -77,6 +77,7 @@ class ArchiveSpider(scrapy.Spider):
         conn,
         root,
         *args,
+        resume=False,
         max_urls=50_000,
         max_depth=None,
         max_bytes=20 * 1024 * 1024,
@@ -88,6 +89,8 @@ class ArchiveSpider(scrapy.Spider):
         self.conn = conn
         self.root = root
         self.seen = set()
+        self.resume = resume
+        self.known = {row[0] for row in conn.execute("SELECT url FROM urls")}
         self.max_urls = max_urls
         self.max_depth = max_depth
         self.max_bytes = max_bytes
@@ -131,15 +134,21 @@ class ArchiveSpider(scrapy.Spider):
         if not url or urlsplit(url).netloc != self.host:
             return None
         url = scrapy.Request(url).url
-        if url not in self.seen and len(self.seen) >= self.max_urls:
+        if url not in self.known and len(self.known) >= self.max_urls:
             self.limit_reached = True
             return None
         url_id = discover_url(self.conn, url, depth)
+        self.known.add(url)
         if source is not None:
             record_link(self.conn, source, url_id, kind)
         if url in self.seen:
             return None
         self.seen.add(url)
+        status = self.conn.execute(
+            "SELECT status FROM urls WHERE id=?", (url_id,)
+        ).fetchone()[0]
+        if status != "pending":
+            return None
         if self.max_depth is not None and depth > self.max_depth:
             self.mark(url_id, "skipped", "Depth limit")
             return None
@@ -159,6 +168,23 @@ class ArchiveSpider(scrapy.Spider):
         )
 
     def start_requests(self):
+        if self.resume:
+            rows = self.conn.execute(
+                "SELECT url, depth FROM urls WHERE status='pending' ORDER BY id"
+            ).fetchall()
+            for url, depth in rows:
+                request = self.schedule(url, depth)
+                if request is not None:
+                    yield request
+            # Replay saved HTML to recover links interrupted after file publication.
+            rows = self.conn.execute(
+                "SELECT u.id, u.url, u.depth, f.local_path FROM urls u "
+                "JOIN files f ON f.url_id=u.id WHERE f.mime_type IN "
+                "('text/html', 'application/xhtml+xml')"
+            ).fetchall()
+            for url_id, url, depth, path in rows:
+                response = HtmlResponse(url, body=(self.root / path).read_bytes())
+                yield from self.discover_links(response, url_id, depth)
         request = self.schedule(self.seed, 0)
         if request is not None:
             yield request
@@ -182,8 +208,8 @@ class ArchiveSpider(scrapy.Spider):
         if 300 <= response.status < 400:
             location = response.headers.get("Location", b"").decode("latin-1")
             target = normalize_url(location, response.url) if location else None
-            self.mark(url_id, "skipped", "Redirect", response.status)
             request = self.schedule(target, depth, url_id, "redirect")
+            self.mark(url_id, "skipped", "Redirect", response.status)
             if request is not None:
                 yield request
             return
@@ -213,6 +239,9 @@ class ArchiveSpider(scrapy.Spider):
             return
         if mime not in {"text/html", "application/xhtml+xml"}:
             return
+        yield from self.discover_links(response, url_id, depth)
+
+    def discover_links(self, response, url_id, depth):
         if not isinstance(response, HtmlResponse):
             response = HtmlResponse(
                 response.url, body=response.body, headers=response.headers

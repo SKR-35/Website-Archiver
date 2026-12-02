@@ -45,6 +45,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--max-urls", type=positive, default=50_000)
     parser.add_argument("--max-depth", type=nonnegative)
     parser.add_argument("--no-dashboard", action="store_true")
+    parser.add_argument("--resume", action="store_true")
     args = parser.parse_args(argv)
     if not args.url:
         parser.print_help()
@@ -61,11 +62,19 @@ def main(argv: list[str] | None = None) -> int:
     host = urlsplit(seed).hostname.replace(":", "_")
     digest = hashlib.sha256(seed.encode()).hexdigest()[:12]
     root = args.output / f"{host}_{digest}"
-    try:
-        root.mkdir(parents=True, exist_ok=False)
-    except FileExistsError:
-        parser.error(f"Archive already exists: {root}; resume is not implemented yet")
+    if args.resume:
+        if not (root / "archive.db").is_file():
+            parser.error(f"Archive not found: {root}")
+    else:
+        try:
+            root.mkdir(parents=True, exist_ok=False)
+        except FileExistsError:
+            parser.error(f"Archive already exists: {root}; use --resume")
     with closing(open_database(root / "archive.db")) as conn:
+        if args.resume:
+            from website_archiver.recovery import recover
+
+            recover(conn, root)
         max_bytes = args.max_file_size_mb * 1024 * 1024
         process = CrawlerProcess(
             {
@@ -87,6 +96,7 @@ def main(argv: list[str] | None = None) -> int:
             max_urls=args.max_urls,
             max_depth=args.max_depth,
             max_bytes=max_bytes,
+            resume=args.resume,
         )
         if args.no_dashboard:
             process.start()

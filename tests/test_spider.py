@@ -75,3 +75,20 @@ def test_depth_budget(tmp_path):
             "SELECT count(*) FROM urls WHERE status='skipped'"
         ).fetchone()[0]
         assert count == 1
+
+
+def test_resume_replays_saved_html(tmp_path):
+    from website_archiver.storage import save_file
+
+    with closing(open_database(tmp_path / "archive.db")) as conn:
+        spider = ArchiveSpider("https://example.com/", conn, tmp_path)
+        seed = next(spider.start_requests())
+        save_file(
+            conn,
+            tmp_path,
+            seed.meta["url_id"],
+            b'<a href="/next">next</a>',
+            "text/html",
+        )
+        resumed = ArchiveSpider("https://example.com/", conn, tmp_path, resume=True)
+        assert [r.url for r in resumed.start_requests()] == ["https://example.com/next"]
