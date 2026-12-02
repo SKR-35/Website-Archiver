@@ -2,7 +2,6 @@
 ![Scrapy](https://img.shields.io/badge/Crawler-Scrapy-60A839)
 ![Database](https://img.shields.io/badge/Database-SQLite-003B57?logo=sqlite&logoColor=white)
 ![Quality](https://img.shields.io/badge/Quality-pytest%20%7C%20Ruff-2088FF)
-![License](https://img.shields.io/badge/License-Apache%202.0-blue)
 
 # Website Archiver
 
