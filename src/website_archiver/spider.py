@@ -9,7 +9,7 @@ from scrapy.http import HtmlResponse
 
 from website_archiver.database import discover_url, record_link
 from website_archiver.filters import excluded_mime, header_rejection
-from website_archiver.offline import css_references
+from website_archiver.offline import css_references, decode_css
 from website_archiver.storage import save_file
 
 EXCLUDED = (
@@ -177,15 +177,19 @@ class ArchiveSpider(scrapy.Spider):
                 request = self.schedule(url, depth)
                 if request is not None:
                     yield request
-            # Replay saved HTML to recover links interrupted after file publication.
+            # Replay saved HTML and CSS after interrupted link discovery.
             rows = self.conn.execute(
-                "SELECT u.id, u.url, u.depth, f.local_path FROM urls u "
+                "SELECT u.id, u.url, u.depth, f.local_path, f.mime_type FROM urls u "
                 "JOIN files f ON f.url_id=u.id WHERE f.mime_type IN "
-                "('text/html', 'application/xhtml+xml')"
+                "('text/html', 'application/xhtml+xml', 'text/css')"
             ).fetchall()
-            for url_id, url, depth, path in rows:
-                response = HtmlResponse(url, body=(self.root / path).read_bytes())
-                yield from self.discover_links(response, url_id, depth)
+            for url_id, url, depth, path, mime in rows:
+                body = (self.root / path).read_bytes()
+                if mime == "text/css":
+                    yield from self.discover_css(decode_css(body), url, url_id, depth)
+                else:
+                    response = HtmlResponse(url, body=body)
+                    yield from self.discover_links(response, url_id, depth)
         request = self.schedule(self.seed, 0)
         if request is not None:
             yield request
@@ -239,7 +243,9 @@ class ArchiveSpider(scrapy.Spider):
             self.logger.exception("Storage failure")
             return
         if mime == "text/css":
-            yield from self.discover_css(response.text, response.url, url_id, depth)
+            yield from self.discover_css(
+                decode_css(response.body), response.url, url_id, depth
+            )
         if mime not in {"text/html", "application/xhtml+xml"}:
             return
         yield from self.discover_links(response, url_id, depth)

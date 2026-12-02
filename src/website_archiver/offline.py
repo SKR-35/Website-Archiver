@@ -48,6 +48,11 @@ def css_urls(text, transform):
     return tinycss2.serialize(tokens)
 
 
+def decode_css(body: bytes) -> str:
+    tokens, _ = tinycss2.parse_stylesheet_bytes(body)
+    return tinycss2.serialize(tokens)
+
+
 def css_references(text):
     found = []
 
@@ -173,9 +178,8 @@ def build_offline(conn: sqlite3.Connection, root: Path, seed: str) -> Path:
                     html.tostring(document, encoding="utf-8", method="html")
                 )
             elif mime == "text/css":
-                tokens, _ = tinycss2.parse_stylesheet_bytes(source.read_bytes())
                 dest.write_text(
-                    css_urls(tinycss2.serialize(tokens), rewrite), encoding="utf-8"
+                    css_urls(decode_css(source.read_bytes()), rewrite), encoding="utf-8"
                 )
             else:
                 shutil.copyfile(source, dest)

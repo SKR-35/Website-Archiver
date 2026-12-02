@@ -74,3 +74,10 @@ Scripts and embedded frames are removed. CSS URLs and imports are discovered
 and rewritten. Dynamic functionality, responsive srcset and external CDN
 resources are not supported. Browse disconnected from the network; the output
 is not a security sandbox. Do not regenerate during a crawl.
+
+## Integration verification
+
+`uv run pytest -v tests/test_integration.py` runs a local HTTP fixture and
+checks crawling, filtering, deduplication, offline links and resume without
+external network access. Browser rendering and Ctrl+C recovery still require
+manual verification before release.

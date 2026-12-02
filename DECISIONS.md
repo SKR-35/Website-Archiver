@@ -80,3 +80,11 @@ Use lxml and tinycss2 for HTML and CSS parsing rather than regular expressions.
 Keep raw bytes unchanged and generate a separate offline tree. Disable missing
 links and active HTML scripts; offline output is not a security sandbox.
 External CDN assets and responsive srcset are not supported in this baseline.
+
+## Phase 08 — Integration verification
+
+Use a loopback HTTP fixture and subprocess CLI to exercise the real downloader
+without relying on external websites. Replay saved CSS as well as HTML on
+resume because publication can precede resource discovery. CSS decoding uses
+TinyCSS2's byte parser in both paths. Full browser and interruption checks
+remain manual release gates.

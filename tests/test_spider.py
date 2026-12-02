@@ -92,3 +92,23 @@ def test_resume_replays_saved_html(tmp_path):
         )
         resumed = ArchiveSpider("https://example.com/", conn, tmp_path, resume=True)
         assert [r.url for r in resumed.start_requests()] == ["https://example.com/next"]
+
+
+def test_resume_replays_saved_css(tmp_path):
+    from website_archiver.storage import save_file
+
+    with closing(open_database(tmp_path / "archive.db")) as conn:
+        seed = "https://example.com/style.css"
+        spider = ArchiveSpider(seed, conn, tmp_path)
+        request = next(spider.start_requests())
+        save_file(
+            conn,
+            tmp_path,
+            request.meta["url_id"],
+            b"x {background:url(image.png)}",
+            "text/css",
+        )
+        resumed = ArchiveSpider(seed, conn, tmp_path, resume=True)
+        assert [r.url for r in resumed.start_requests()] == [
+            "https://example.com/image.png"
+        ]

@@ -21,3 +21,8 @@
 
 - Add CSS resource discovery and separate static offline export.
 - Add offline generation and regeneration CLI options.
+
+### Phase 08
+
+- Replay saved CSS during resume and share byte-aware CSS decoding.
+- Add a local HTTP integration test for crawling, resume and offline export.
