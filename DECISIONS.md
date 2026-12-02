@@ -45,3 +45,15 @@ Use a seed-derived archive directory and reject existing directories to protect
 previous downloads. Enable robots.txt, request pacing and bounded retries.
 Apply preliminary extension/MIME exclusions and a 20 MiB Scrapy download cap;
 header-based early MIME rejection and configurable safeguards remain Phase 04 work.
+
+## D-007 — Download safeguards
+
+Expose request pacing, concurrency, retries, timeout, response size, URL budget
+and optional depth via CLI. Default URL budget is 50,000 unique in-scope URLs,
+including skipped URLs; reaching it rejects further discoveries and returns a
+nonzero exit code. Depth includes asset links. Preserve query strings.
+Reject known excluded MIME types and oversized declared lengths using Scrapy
+HTTP download signals, count incoming bytes, and retain Scrapy's native size
+limit and a final decoded-body check. Native downloader failures may be recorded
+as failed rather than skipped. MIME checks depend on server metadata; no content
+sniffing or external CDN traversal is implemented.

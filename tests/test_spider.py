@@ -55,3 +55,23 @@ def test_redirect_stays_in_scope(tmp_path):
         )
         assert list(spider.parse(response)) == []
         assert conn.execute("SELECT count(*) FROM urls").fetchone()[0] == 1
+
+
+def test_url_budget(tmp_path):
+    with closing(open_database(tmp_path / "archive.db")) as conn:
+        spider = ArchiveSpider("https://example.com/", conn, tmp_path, max_urls=1)
+        next(spider.start_requests())
+        assert spider.schedule("https://example.com/next", 1) is None
+        assert spider.limit_reached
+        assert conn.execute("SELECT count(*) FROM urls").fetchone()[0] == 1
+
+
+def test_depth_budget(tmp_path):
+    with closing(open_database(tmp_path / "archive.db")) as conn:
+        spider = ArchiveSpider("https://example.com/", conn, tmp_path, max_depth=0)
+        next(spider.start_requests())
+        assert spider.schedule("https://example.com/next", 1) is None
+        count = conn.execute(
+            "SELECT count(*) FROM urls WHERE status='skipped'"
+        ).fetchone()[0]
+        assert count == 1

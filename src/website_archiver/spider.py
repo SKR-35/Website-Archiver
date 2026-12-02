@@ -3,9 +3,12 @@
 from urllib.parse import urljoin, urlsplit, urlunsplit
 
 import scrapy
+from scrapy import signals
+from scrapy.exceptions import StopDownload
 from scrapy.http import HtmlResponse
 
 from website_archiver.database import discover_url, record_link
+from website_archiver.filters import excluded_mime, header_rejection
 from website_archiver.storage import save_file
 
 EXCLUDED = (
@@ -25,6 +28,10 @@ EXCLUDED = (
     ".ogg",
     ".m4a",
     ".flac",
+    ".m3u8",
+    ".mpd",
+    ".ts",
+    ".msi",
 )
 
 
@@ -56,11 +63,6 @@ class ArchiveSpider(scrapy.Spider):
     name = "archive"
     custom_settings = {
         "ROBOTSTXT_OBEY": True,
-        "DOWNLOAD_DELAY": 1,
-        "CONCURRENT_REQUESTS_PER_DOMAIN": 2,
-        "RETRY_TIMES": 2,
-        "DOWNLOAD_TIMEOUT": 30,
-        "DOWNLOAD_MAXSIZE": 20 * 1024 * 1024,
         "REDIRECT_ENABLED": False,
         "METAREFRESH_ENABLED": False,
         "COOKIES_ENABLED": False,
@@ -69,13 +71,53 @@ class ArchiveSpider(scrapy.Spider):
         "HTTPERROR_ALLOW_ALL": True,
     }
 
-    def __init__(self, seed, conn, root, *args, **kwargs):
+    def __init__(
+        self,
+        seed,
+        conn,
+        root,
+        *args,
+        max_urls=50_000,
+        max_depth=None,
+        max_bytes=20 * 1024 * 1024,
+        **kwargs,
+    ):
         super().__init__(*args, **kwargs)
         self.seed = normalize_url(seed)
         self.host = urlsplit(self.seed).netloc
         self.conn = conn
         self.root = root
         self.seen = set()
+        self.max_urls = max_urls
+        self.max_depth = max_depth
+        self.max_bytes = max_bytes
+        self.limit_reached = False
+
+    @classmethod
+    def from_crawler(cls, crawler, *args, **kwargs):
+        spider = super().from_crawler(crawler, *args, **kwargs)
+        crawler.signals.connect(
+            spider.headers_received, signal=signals.headers_received
+        )
+        crawler.signals.connect(spider.bytes_received, signal=signals.bytes_received)
+        return spider
+
+    def headers_received(self, headers, body_length, request, spider):
+        if "url_id" not in request.meta:
+            return
+        request.meta["archive_bytes"] = 0
+        reason = header_rejection(headers, self.max_bytes)
+        if reason:
+            request.meta["archive_skip"] = reason
+            raise StopDownload(fail=True)
+
+    def bytes_received(self, data, request, spider):
+        if "url_id" not in request.meta:
+            return
+        request.meta["archive_bytes"] = request.meta.get("archive_bytes", 0) + len(data)
+        if request.meta["archive_bytes"] > self.max_bytes:
+            request.meta["archive_skip"] = "Response exceeds size limit"
+            raise StopDownload(fail=True)
 
     def mark(self, url_id, status, message=None, http_status=None):
         with self.conn:
@@ -89,12 +131,18 @@ class ArchiveSpider(scrapy.Spider):
         if not url or urlsplit(url).netloc != self.host:
             return None
         url = scrapy.Request(url).url
+        if url not in self.seen and len(self.seen) >= self.max_urls:
+            self.limit_reached = True
+            return None
         url_id = discover_url(self.conn, url, depth)
         if source is not None:
             record_link(self.conn, source, url_id, kind)
         if url in self.seen:
             return None
         self.seen.add(url)
+        if self.max_depth is not None and depth > self.max_depth:
+            self.mark(url_id, "skipped", "Depth limit")
+            return None
         if urlsplit(url).path.lower().endswith(EXCLUDED):
             self.mark(url_id, "skipped", "Excluded extension")
             return None
@@ -103,7 +151,11 @@ class ArchiveSpider(scrapy.Spider):
             callback=self.parse,
             errback=self.failed,
             dont_filter=True,
-            meta={"url_id": url_id, "archive_depth": depth},
+            meta={
+                "url_id": url_id,
+                "archive_depth": depth,
+                "download_maxsize": self.max_bytes,
+            },
         )
 
     def start_requests(self):
@@ -116,7 +168,13 @@ class ArchiveSpider(scrapy.Spider):
             yield request
 
     def failed(self, failure):
-        self.mark(failure.request.meta["url_id"], "failed", str(failure.value))
+        meta = failure.request.meta
+        reason = meta.get("archive_skip")
+        self.mark(
+            meta["url_id"],
+            "skipped" if reason else "failed",
+            reason or str(failure.value),
+        )
 
     def parse(self, response):
         url_id = response.meta["url_id"]
@@ -139,12 +197,11 @@ class ArchiveSpider(scrapy.Spider):
             .strip()
             .lower()
         )
-        if mime.startswith(("video/", "audio/")) or mime in {
-            "application/zip",
-            "application/x-rar-compressed",
-            "application/x-7z-compressed",
-        }:
+        if excluded_mime(mime.encode("latin-1")):
             self.mark(url_id, "skipped", "Excluded MIME type", response.status)
+            return
+        if len(response.body) > self.max_bytes:
+            self.mark(url_id, "skipped", "Response exceeds size limit", response.status)
             return
         try:
             save_file(

@@ -2,10 +2,32 @@
 
 import argparse
 import hashlib
+import math
 from contextlib import closing
 from importlib.metadata import version
 from pathlib import Path
 from urllib.parse import urlsplit
+
+
+def nonnegative(value: str) -> int:
+    number = int(value)
+    if number < 0:
+        raise argparse.ArgumentTypeError("Expected a nonnegative integer")
+    return number
+
+
+def positive(value: str) -> int:
+    number = nonnegative(value)
+    if number == 0:
+        raise argparse.ArgumentTypeError("Expected a positive integer")
+    return number
+
+
+def delay_seconds(value: str) -> float:
+    number = float(value)
+    if not math.isfinite(number) or number < 0:
+        raise argparse.ArgumentTypeError("Expected a finite nonnegative delay")
+    return number
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -15,6 +37,13 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("url", nargs="?")
     parser.add_argument("--output", type=Path, default=Path("archives"))
+    parser.add_argument("--max-file-size-mb", type=positive, default=20)
+    parser.add_argument("--concurrency", type=positive, default=2)
+    parser.add_argument("--delay", type=delay_seconds, default=1.0)
+    parser.add_argument("--timeout", type=positive, default=30)
+    parser.add_argument("--retries", type=nonnegative, default=2)
+    parser.add_argument("--max-urls", type=positive, default=50_000)
+    parser.add_argument("--max-depth", type=nonnegative)
     args = parser.parse_args(argv)
     if not args.url:
         parser.print_help()
@@ -36,16 +65,38 @@ def main(argv: list[str] | None = None) -> int:
     except FileExistsError:
         parser.error(f"Archive already exists: {root}; resume is not implemented yet")
     with closing(open_database(root / "archive.db")) as conn:
-        process = CrawlerProcess({"LOG_LEVEL": "INFO"})
+        max_bytes = args.max_file_size_mb * 1024 * 1024
+        process = CrawlerProcess(
+            {
+                "LOG_LEVEL": "INFO",
+                "DOWNLOAD_DELAY": args.delay,
+                "CONCURRENT_REQUESTS": args.concurrency,
+                "CONCURRENT_REQUESTS_PER_DOMAIN": args.concurrency,
+                "DOWNLOAD_TIMEOUT": args.timeout,
+                "RETRY_TIMES": args.retries,
+                "DOWNLOAD_MAXSIZE": max_bytes,
+            }
+        )
         crawler = process.create_crawler(ArchiveSpider)
-        process.crawl(crawler, seed=seed, conn=conn, root=root)
+        process.crawl(
+            crawler,
+            seed=seed,
+            conn=conn,
+            root=root,
+            max_urls=args.max_urls,
+            max_depth=args.max_depth,
+            max_bytes=max_bytes,
+        )
         process.start()
         counts = dict(conn.execute("SELECT status, count(*) FROM urls GROUP BY status"))
         print(f"Archive: {root}")
         print(f"URL counts: {counts}")
+        if crawler.spider.limit_reached:
+            print("URL limit reached; archive may be incomplete.")
         return int(
             bool(
-                counts.get("failed")
+                crawler.spider.limit_reached
+                or counts.get("failed")
                 or counts.get("pending")
                 or not counts.get("downloaded")
                 or crawler.stats.get_value("finish_reason") != "finished"
