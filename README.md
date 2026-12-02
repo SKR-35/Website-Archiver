@@ -1,7 +1,7 @@
 ![Python](https://img.shields.io/badge/Python-3.12%2B-3776AB?logo=python&logoColor=white)
 ![Scrapy](https://img.shields.io/badge/Crawler-Scrapy-60A839)
 ![Database](https://img.shields.io/badge/Database-SQLite-003B57?logo=sqlite&logoColor=white)
-![Quality](https://img.shields.io/badge/Quality-pytest%20%7C%20Ruff-2088FF)
+[![CI](https://github.com/SKR-35/Website-Archiver/actions/workflows/ci.yml/badge.svg)](https://github.com/SKR-35/Website-Archiver/actions/workflows/ci.yml)
 
 # Website Archiver
 
