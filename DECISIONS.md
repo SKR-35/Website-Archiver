@@ -67,21 +67,21 @@ Avoid a misleading total-site progress percentage. Keep a plain logging mode
 and avoid live rendering when output is redirected. Aggregate queries scan
 metadata, which may add overhead for very large archives.
 
-## Phase 06: SQLite-backed resume
+## D-009 — SQLite-backed resume
 
 Reuse URL status as the durable queue rather than introducing a second queue.
 Replay saved HTML to cover interruption between saving and link discovery.
 Quarantine unregistered files instead of deleting them. Resume retries failed
 URLs but preserves skipped statuses. Concurrent writers are unsupported.
 
-### Phase 07 — Static offline export
+## D-010 — Static offline export
 
 Use lxml and tinycss2 for HTML and CSS parsing rather than regular expressions.
 Keep raw bytes unchanged and generate a separate offline tree. Disable missing
 links and active HTML scripts; offline output is not a security sandbox.
 External CDN assets and responsive srcset are not supported in this baseline.
 
-## Phase 08 — Integration verification
+## D-011 — Integration verification
 
 Use a loopback HTTP fixture and subprocess CLI to exercise the real downloader
 without relying on external websites. Replay saved CSS as well as HTML on
@@ -89,6 +89,6 @@ resume because publication can precede resource discovery. CSS decoding uses
 TinyCSS2's byte parser in both paths. Full browser and interruption checks
 remain manual release gates.
 
-## Pilot fixes
+## D-012 — Archive paths and external assets
 
 Use digest-only filenames with MIME-aware extensions for new downloads and offline exports. Existing raw paths remain unchanged. Allow referenced external assets, not external page navigation; reject external responses outside supported asset MIME types. Prioritize asset discovery before navigation within each page.
