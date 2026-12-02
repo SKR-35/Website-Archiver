@@ -57,3 +57,12 @@ HTTP download signals, count incoming bytes, and retain Scrapy's native size
 limit and a final decoded-body check. Native downloader failures may be recorded
 as failed rather than skipped. MIME checks depend on server metadata; no content
 sniffing or external CDN traversal is implemented.
+
+## D-008 — Live progress
+
+Read committed SQLite metadata once per second on the Scrapy reactor thread.
+Use Rich manual refresh to avoid cross-thread SQLite access. Pending includes
+active requests; saved bytes exclude failed transfers and protocol overhead.
+Avoid a misleading total-site progress percentage. Keep a plain logging mode
+and avoid live rendering when output is redirected. Aggregate queries scan
+metadata, which may add overhead for very large archives.

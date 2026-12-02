@@ -26,7 +26,7 @@ Use a fresh output directory for each run. Archives contain `archive.db` and
 `raw/`. The crawler respects robots.txt, follows same-host links, and reports
 final URL counts. It excludes common media/archive extensions and applies a
 20 MiB response limit by default. External assets, CSS URL discovery,
-resume, live progress and offline rewriting are not implemented yet.
+resume and offline rewriting are not implemented yet.
 
 ## Download safeguards
 
@@ -39,3 +39,10 @@ as links). The URL budget includes skipped URLs; exceeding it produces a
 nonzero exit code and an incomplete archive. Known media/archive MIME types
 and oversized responses are rejected; incorrectly labeled files may evade
 MIME checks. Native downloader errors may appear as failed rather than skipped.
+
+## Live progress
+
+The terminal dashboard refreshes once per second and reports committed archive
+counts, saved bytes, average saved-data rate and elapsed time. Pending includes
+queued and active URLs. The total site size is unknown. Use `--no-dashboard`
+for ordinary Scrapy INFO logs; redirected output receives a final summary only.

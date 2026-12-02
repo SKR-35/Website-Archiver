@@ -44,6 +44,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--retries", type=nonnegative, default=2)
     parser.add_argument("--max-urls", type=positive, default=50_000)
     parser.add_argument("--max-depth", type=nonnegative)
+    parser.add_argument("--no-dashboard", action="store_true")
     args = parser.parse_args(argv)
     if not args.url:
         parser.print_help()
@@ -68,7 +69,7 @@ def main(argv: list[str] | None = None) -> int:
         max_bytes = args.max_file_size_mb * 1024 * 1024
         process = CrawlerProcess(
             {
-                "LOG_LEVEL": "INFO",
+                "LOG_LEVEL": "INFO" if args.no_dashboard else "WARNING",
                 "DOWNLOAD_DELAY": args.delay,
                 "CONCURRENT_REQUESTS": args.concurrency,
                 "CONCURRENT_REQUESTS_PER_DOMAIN": args.concurrency,
@@ -87,7 +88,12 @@ def main(argv: list[str] | None = None) -> int:
             max_depth=args.max_depth,
             max_bytes=max_bytes,
         )
-        process.start()
+        if args.no_dashboard:
+            process.start()
+        else:
+            from website_archiver.dashboard import run_with_dashboard
+
+            run_with_dashboard(process, conn)
         counts = dict(conn.execute("SELECT status, count(*) FROM urls GROUP BY status"))
         print(f"Archive: {root}")
         print(f"URL counts: {counts}")

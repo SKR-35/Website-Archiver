@@ -9,3 +9,5 @@
 - Add recursive same-host crawling, raw response storage and URL relationships.
 - Add crawl CLI and final status counts with preliminary download safeguards.
 - Add configurable download safeguards, early MIME rejection and URL/depth budgets.
+
+- Add live terminal progress and optional plain logging mode.
