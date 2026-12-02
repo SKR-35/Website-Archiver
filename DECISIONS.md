@@ -91,4 +91,7 @@ remain manual release gates.
 
 ## D-012 — Archive paths and external assets
 
-Use digest-only filenames with MIME-aware extensions for new downloads and offline exports. Existing raw paths remain unchanged. Allow referenced external assets, not external page navigation; reject external responses outside supported asset MIME types. Prioritize asset discovery before navigation within each page.
+Use digest-only filenames with MIME-aware extensions for new downloads and offline exports.
+Existing raw paths remain unchanged. Allow referenced external assets, not external page
+navigation; reject external responses outside supported asset MIME types. Prioritize asset 
+discovery before navigation within each page.
