@@ -322,13 +322,13 @@ with closing(sqlite3.connect(root / "archive.db")) as conn:
             doc = html.document_fromstring((root / path).read_bytes())
         except (OSError, ValueError, etree.ParserError):
             continue
-        bases = doc.xpath('//base/@href')
+        bases = doc.xpath("//base/@href")
         base = urljoin(page_url, bases[0]) if bases else page_url
-        for img in doc.xpath('//img'):
-            src = img.get('src', '')
-            alt = img.get('alt', '')
-            if keyword.casefold() in f'{src} {alt}'.casefold():
-                print(page_url, urljoin(base, src), alt, sep=' | ')
+        for img in doc.xpath("//img"):
+            src = img.get("src", "")
+            alt = img.get("alt", "")
+            if keyword.casefold() in f"{src} {alt}".casefold():
+                print(page_url, urljoin(base, src), alt, sep=" | ")
 ```
 
 Save as a local script and execute with `uv run python <script-name>.py`. Replace the archive path first. The example searches attributes, not visual image content; lazy-loaded images and responsive sources may require additional selectors. Browser developer tools also allow manual inspection of the offline DOM.
